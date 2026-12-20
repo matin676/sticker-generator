@@ -1,9 +1,16 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useCallback, useDeferredValue, useEffect } from "react";
+import { MotionConfig } from "framer-motion";
+import { RotateCcw, X } from "lucide-react";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MainCanvas } from "./components/layout/MainCanvas";
 import { useStickerState } from "./hooks/useStickerState";
 import { usePWAInstall } from "./hooks/usePWAInstall";
 import { PAPER_SIZES } from "./constants/paperSizes";
+import { formatDisplayPrice } from "./utils/formatPrice";
+import { getPerformanceHints } from "./utils/deviceHints";
+
+const ALIGN_MAP = { left: "flex-start", center: "center", right: "flex-end" };
+const LARGE_GRID_THRESHOLD = 100;
 
 export default function App() {
   const {
@@ -16,25 +23,43 @@ export default function App() {
     addPage,
     removePage,
     selectPage,
-    updatePageData
+    updatePageData,
+    savedPresets,
+    savePreset,
+    applyPreset,
+    renamePreset,
+    deletePreset,
+    resetToDefaults,
+    canUndoReset,
+    undoReset,
+    dismissUndoReset,
   } = useStickerState();
 
   const { isInstallable, handleInstallClick } = usePWAInstall();
+  const { isLowSpec } = useMemo(() => getPerformanceHints(), []);
+  const effectiveLiteMotion = state.liteMotion ?? isLowSpec;
 
-  const handlePrint = () => {
+  const handlePrint = useCallback(() => {
     window.print();
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!canUndoReset) return;
+    const timer = setTimeout(dismissUndoReset, 6000);
+    return () => clearTimeout(timer);
+  }, [canUndoReset, dismissUndoReset]);
 
   const paperConfig = PAPER_SIZES[state.paperSize] || PAPER_SIZES["a4"];
   const scaleRatio = paperConfig.width / 595;
   const basePx = state.fontSize * 0.42 * scaleRatio;
   const pricePx = basePx * 1.05;
-  const currencySymbol = state.priceText ? state.priceText.trim() : "Rs.";
-  const displayPrice = state.priceAmount
-    ? `${currencySymbol} ${state.priceAmount}`
-    : "";
-  const hasCustomDims =
-    state.useCustomDimensions && state.stickerWidthMm && state.stickerHeightMm;
+  const displayPrice = formatDisplayPrice(state.priceText, state.priceAmount);
+  const hasCustomDims = Boolean(state.useCustomDimensions);
+
+  const isLargeGrid = state.rows * state.cols > LARGE_GRID_THRESHOLD;
+  const deferredLine1 = useDeferredValue(state.line1);
+  const deferredLine2 = useDeferredValue(state.line2);
+  const deferredDisplayPrice = useDeferredValue(displayPrice);
 
   // Compute Cells
   const cells = useMemo(() => {
@@ -53,12 +78,19 @@ export default function App() {
     return arr;
   }, [state.rows, state.cols, state.selection]);
 
-  const pageData = {
-    line1: state.line1,
-    line2: state.line2,
-    priceAmount: state.priceAmount,
-    displayPrice,
-  };
+  const previewLine1 = isLargeGrid ? deferredLine1 : state.line1;
+  const previewLine2 = isLargeGrid ? deferredLine2 : state.line2;
+  const previewDisplayPrice = isLargeGrid ? deferredDisplayPrice : displayPrice;
+
+  const pageData = useMemo(
+    () => ({
+      line1: previewLine1,
+      line2: previewLine2,
+      priceAmount: state.priceAmount,
+      displayPrice: previewDisplayPrice,
+    }),
+    [previewLine1, previewLine2, state.priceAmount, previewDisplayPrice],
+  );
 
   const isHorizontalLogo =
     state.logoUrl &&
@@ -72,58 +104,99 @@ export default function App() {
         : state.logoPosition === "bottom"
           ? "column-reverse"
           : "column";
-  const alignMap = { left: "flex-start", center: "center", right: "flex-end" };
   const cellAlignItems = isHorizontalLogo
     ? "center"
-    : alignMap[state.textAlign] || "center";
+    : ALIGN_MAP[state.textAlign] || "center";
   const cellJustifyContent = isHorizontalLogo
-    ? alignMap[state.textAlign] || "center"
+    ? ALIGN_MAP[state.textAlign] || "center"
     : "center";
 
-  const gridStyle = {
-    display: "grid",
-    gridTemplateRows: `repeat(${state.rows}, ${hasCustomDims ? "max-content" : "1fr"})`,
-    gridTemplateColumns: `repeat(${state.cols}, ${hasCustomDims ? "max-content" : "1fr"})`,
-    justifyContent: hasCustomDims ? "start" : "stretch",
-    alignContent: hasCustomDims ? "start" : "stretch",
-    padding: hasCustomDims ? undefined : `${state.margin}px`,
-    gap: hasCustomDims ? undefined : `${state.gap}px`,
-    fontFamily: `'${state.fontFamily}', system-ui, sans-serif`,
-  };
+  const gridStyle = useMemo(
+    () => ({
+      display: "grid",
+      gridTemplateRows: `repeat(${state.rows}, ${hasCustomDims ? "max-content" : "minmax(0, 1fr)"})`,
+      gridTemplateColumns: `repeat(${state.cols}, ${hasCustomDims ? "max-content" : "minmax(0, 1fr)"})`,
+      justifyContent: hasCustomDims ? "start" : "stretch",
+      alignContent: hasCustomDims ? "start" : "stretch",
+      padding: hasCustomDims ? undefined : `${state.margin}px`,
+      gap: hasCustomDims ? undefined : `${state.gap}px`,
+      fontFamily: `'${state.fontFamily}', "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif`,
+    }),
+    [state.rows, state.cols, hasCustomDims, state.margin, state.gap, state.fontFamily],
+  );
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#FDFBFF] font-sans selection:bg-[#EADDFF] selection:text-[#21005D] print:h-auto print:w-full print:overflow-visible print:block">
-      <Sidebar
-        state={state}
-        update={update}
-        activeSection={activeSection}
-        setActiveSection={setActiveSection}
-        handleLogoUpload={handleLogoUpload}
-        removeLogo={removeLogo}
-        handlePrint={handlePrint}
-        addPage={addPage}
-        removePage={removePage}
-        selectPage={selectPage}
-        updatePageData={updatePageData}
-      />
-      
-      <MainCanvas
-        state={state}
-        isInstallable={isInstallable}
-        handleInstallClick={handleInstallClick}
-        paperConfig={paperConfig}
-        scaleRatio={scaleRatio}
-        basePx={basePx}
-        pricePx={pricePx}
-        cellFlexDirection={cellFlexDirection}
-        alignMap={alignMap}
-        cellAlignItems={cellAlignItems}
-        cellJustifyContent={cellJustifyContent}
-        hasCustomDims={hasCustomDims}
-        gridStyle={gridStyle}
-        cells={cells}
-        pageData={pageData}
-      />
-    </div>
+    <MotionConfig reducedMotion={effectiveLiteMotion ? "always" : "user"}>
+      <div
+        className={`flex flex-col lg:flex-row min-h-screen lg:h-screen w-full lg:overflow-hidden bg-[#FDFBFF] font-sans selection:bg-[#EADDFF] selection:text-[#21005D] print:h-auto print:min-h-0 print:w-full print:overflow-visible print:block ${
+          effectiveLiteMotion ? "lite-motion" : ""
+        }`}
+      >
+        <Sidebar
+          state={state}
+          update={update}
+          activeSection={activeSection}
+          setActiveSection={setActiveSection}
+          handleLogoUpload={handleLogoUpload}
+          removeLogo={removeLogo}
+          handlePrint={handlePrint}
+          addPage={addPage}
+          removePage={removePage}
+          selectPage={selectPage}
+          updatePageData={updatePageData}
+          savedPresets={savedPresets}
+          savePreset={savePreset}
+          applyPreset={applyPreset}
+          renamePreset={renamePreset}
+          deletePreset={deletePreset}
+          resetToDefaults={resetToDefaults}
+          lowSpec={effectiveLiteMotion}
+        />
+
+        <MainCanvas
+          state={state}
+          isInstallable={isInstallable}
+          handleInstallClick={handleInstallClick}
+          paperConfig={paperConfig}
+          scaleRatio={scaleRatio}
+          basePx={basePx}
+          pricePx={pricePx}
+          cellFlexDirection={cellFlexDirection}
+          alignMap={ALIGN_MAP}
+          cellAlignItems={cellAlignItems}
+          cellJustifyContent={cellJustifyContent}
+          hasCustomDims={hasCustomDims}
+          gridStyle={gridStyle}
+          cells={cells}
+          pageData={pageData}
+        />
+
+        {canUndoReset && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-5 right-5 z-50 no-print print:hidden flex items-center gap-3 bg-[#1C1B1F] text-white px-4 py-3 rounded-2xl shadow-[0_8px_24px_rgba(0,0,0,0.2)] text-xs font-semibold"
+          >
+            <span>Sheet reset to defaults.</span>
+            <button
+              type="button"
+              onClick={undoReset}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#EADDFF] text-[#21005D] font-bold hover:bg-white transition-colors border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#EADDFF]"
+            >
+              <RotateCcw size={12} aria-hidden="true" />
+              Undo
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss reset notification"
+              onClick={dismissUndoReset}
+              className="p-1 rounded-full text-white/70 hover:text-white bg-transparent border-none cursor-pointer"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+    </MotionConfig>
   );
 }

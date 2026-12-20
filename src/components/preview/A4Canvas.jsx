@@ -1,73 +1,110 @@
-import React from "react";
+import React, { memo } from "react";
 import { StickerCell } from "./StickerCell";
 
-export function A4Canvas({
-  pageData,
+function A4CanvasComponent({
+  line1,
+  line2,
+  displayPrice,
   cells,
   gridStyle,
   paperConfig,
-  state,
+  showPerf,
+  bgColor,
+  textColor,
+  fontSize,
+  fontWeight,
+  logoUrl,
+  logoSize,
+  margin,
+  gap,
+  stickerWidthMm,
+  stickerHeightMm,
+  marginTopMm,
+  marginLeftMm,
+  gapXMm,
+  gapYMm,
   scaleRatio,
   basePx,
   pricePx,
   cellFlexDirection,
-  alignMap,
+  textAlign,
   cellAlignItems,
   cellJustifyContent,
   hasCustomDims,
 }) {
+  const pxPerMm = paperConfig.width / paperConfig.mmWidth;
+  const mmPerPx = paperConfig.mmWidth / paperConfig.width;
+  const safeWidthMm = Number(stickerWidthMm) > 0 ? Number(stickerWidthMm) : 38.1;
+  const safeHeightMm = Number(stickerHeightMm) > 0 ? Number(stickerHeightMm) : 21.2;
+  const safeMarginTopMm = Number.isFinite(Number(marginTopMm)) ? Number(marginTopMm) : 0;
+  const safeMarginLeftMm = Number.isFinite(Number(marginLeftMm)) ? Number(marginLeftMm) : 0;
+  const safeGapXMm = Number.isFinite(Number(gapXMm)) ? Number(gapXMm) : 0;
+  const safeGapYMm = Number.isFinite(Number(gapYMm)) ? Number(gapYMm) : 0;
+  const cellGapPx = fontSize * 0.4 * scaleRatio;
+  const cellPadPx = hasCustomDims ? 4 : 2;
+  const logoPx = logoSize * scaleRatio;
+
   return (
     <div
-      className="a4-sheet bg-white mx-auto shadow-[0_20px_60px_rgba(0,0,0,0.08)] relative overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.2,0,0,1)]"
+      className="a4-sheet bg-white mx-auto shadow-[0_20px_60px_rgba(0,0,0,0.08)] relative overflow-hidden transition-shadow duration-300 print:transition-none"
       style={{
         width: `${paperConfig.width}px`,
         height: `${paperConfig.height}px`,
         borderRadius: "16px",
-        "--sticker-width-mm": `${state.stickerWidthMm}mm`,
-        "--sticker-height-mm": `${state.stickerHeightMm}mm`,
-        "--sticker-width-px": `${state.stickerWidthMm * (paperConfig.width / paperConfig.mmWidth)}px`,
-        "--sticker-height-px": `${state.stickerHeightMm * (paperConfig.width / paperConfig.mmWidth)}px`,
-        "--margin-top-mm": `${state.marginTopMm}mm`,
-        "--margin-left-mm": `${state.marginLeftMm}mm`,
-        "--gap-x-mm": `${state.gapXMm}mm`,
-        "--gap-y-mm": `${state.gapYMm}mm`,
-        "--margin-top-px": `${state.marginTopMm * (paperConfig.width / paperConfig.mmWidth)}px`,
-        "--margin-left-px": `${state.marginLeftMm * (paperConfig.width / paperConfig.mmWidth)}px`,
-        "--gap-x-px": `${state.gapXMm * (paperConfig.width / paperConfig.mmWidth)}px`,
-        "--gap-y-px": `${state.gapYMm * (paperConfig.width / paperConfig.mmWidth)}px`,
-        "--print-base-size": `${state.fontSize * 0.42 * (paperConfig.mmWidth / 595)}mm`,
-        "--print-line2-size": `${state.fontSize * 0.42 * 0.8 * (paperConfig.mmWidth / 595)}mm`,
-        "--print-price-size": `${state.fontSize * 0.42 * 1.05 * (paperConfig.mmWidth / 595)}mm`,
+        "--sticker-width-mm": `${safeWidthMm}mm`,
+        "--sticker-height-mm": `${safeHeightMm}mm`,
+        "--sticker-width-px": `${safeWidthMm * pxPerMm}px`,
+        "--sticker-height-px": `${safeHeightMm * pxPerMm}px`,
+        "--margin-top-mm": `${safeMarginTopMm}mm`,
+        "--margin-left-mm": `${safeMarginLeftMm}mm`,
+        "--gap-x-mm": `${safeGapXMm}mm`,
+        "--gap-y-mm": `${safeGapYMm}mm`,
+        "--margin-top-px": `${safeMarginTopMm * pxPerMm}px`,
+        "--margin-left-px": `${safeMarginLeftMm * pxPerMm}px`,
+        "--gap-x-px": `${safeGapXMm * pxPerMm}px`,
+        "--gap-y-px": `${safeGapYMm * pxPerMm}px`,
+        "--print-margin": `${margin * mmPerPx}mm`,
+        "--print-gap": `${gap * mmPerPx}mm`,
+        "--print-base-size": `${fontSize * 0.42 * (paperConfig.mmWidth / 595)}mm`,
+        "--print-line2-size": `${fontSize * 0.42 * 0.8 * (paperConfig.mmWidth / 595)}mm`,
+        "--print-price-size": `${fontSize * 0.42 * 1.05 * (paperConfig.mmWidth / 595)}mm`,
+        "--print-logo-size": `${logoPx * mmPerPx}mm`,
+        "--print-cell-gap": `${cellGapPx * mmPerPx}mm`,
+        "--print-cell-padding": `${cellPadPx * mmPerPx}mm`,
+        "--print-price-mt": `${4 * scaleRatio * mmPerPx}mm`,
       }}
     >
-      <div className={`w-full h-full ${hasCustomDims ? "custom-layout-grid" : ""}`} style={gridStyle}>
+      <div
+        className={`w-full h-full ${hasCustomDims ? "custom-layout-grid" : "standard-layout-grid"}`}
+        style={gridStyle}
+      >
         {cells.map((cell) => (
           <StickerCell
             key={`${cell.r}-${cell.c}`}
             selected={cell.selected}
-            showPerf={state.showPerf}
+            showPerf={showPerf}
             cellFlexDirection={cellFlexDirection}
             cellAlignItems={cellAlignItems}
             cellJustifyContent={cellJustifyContent}
-            bgColor={state.bgColor}
-            gap={`${state.fontSize * 0.4}px`}
+            bgColor={bgColor}
+            gap={`${cellGapPx}px`}
             hasCustomDims={hasCustomDims}
-            width={`${state.stickerWidthMm}mm`}
-            height={`${state.stickerHeightMm}mm`}
-            padding={hasCustomDims ? "4px" : "2px"}
-            logoUrl={state.logoUrl}
-            logoSize={state.logoSize * scaleRatio}
-            textAlign={alignMap[state.textAlign] || "center"}
+            padding={`${cellPadPx}px`}
+            logoUrl={logoUrl}
+            logoSize={logoPx}
+            textAlign={textAlign}
             basePx={basePx}
-            fontWeight={state.fontWeight}
-            textColor={state.textColor}
+            fontWeight={fontWeight}
+            textColor={textColor}
             pricePx={pricePx}
-            line1={pageData.line1}
-            line2={pageData.line2}
-            displayPrice={pageData.displayPrice}
+            line1={line1}
+            line2={line2}
+            displayPrice={displayPrice}
           />
         ))}
       </div>
     </div>
   );
 }
+
+export const A4Canvas = memo(A4CanvasComponent);

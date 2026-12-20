@@ -4,8 +4,9 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // https://vite.dev/config/
+// Deployed to GitHub Pages (/sticker-generator/); change to '/' for Vercel/Netlify root hosting.
 export default defineConfig({
-  base: '/sticker-generator/',
+  base: "/sticker-generator/",
   plugins: [
     react(),
     tailwindcss(),

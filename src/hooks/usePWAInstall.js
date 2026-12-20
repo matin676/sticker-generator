@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 /**
  * Custom hook to handle the Progressive Web App (PWA) installation prompt.
@@ -18,32 +18,33 @@ export function usePWAInstall() {
       setIsInstallable(true);
     };
 
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-
-    // If app is successfully installed, hide the button
-    window.addEventListener("appinstalled", () => {
+    const handleAppInstalled = () => {
       setIsInstallable(false);
       setDeferredPrompt(null);
-    });
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
     };
   }, []);
 
-  const handleInstallClick = async () => {
+  const handleInstallClick = useCallback(async () => {
     if (!deferredPrompt) return;
-    
+
     // Show the native install prompt
     deferredPrompt.prompt();
-    
+
     // Wait for the user to respond
     await deferredPrompt.userChoice;
-    
+
     // The prompt can only be used once, so clear it
     setDeferredPrompt(null);
     setIsInstallable(false);
-  };
+  }, [deferredPrompt]);
 
   return { isInstallable, handleInstallClick };
 }

@@ -10,8 +10,6 @@ function StickerCellComponent({
   bgColor,
   gap,
   hasCustomDims,
-  width,
-  height,
   padding,
   logoUrl,
   logoSize,
@@ -26,7 +24,8 @@ function StickerCellComponent({
 }) {
   if (!selected) {
     return (
-      <div 
+      <div
+        aria-hidden="true"
         className={cn("sticker-cell excluded", hasCustomDims && "custom-dim-cell")}
       />
     );
@@ -48,12 +47,12 @@ function StickerCellComponent({
         <img
           src={logoUrl}
           alt=""
-          className="shrink-0 object-contain"
+          className="print-logo shrink-0 object-contain"
           style={{ width: `${logoSize}px`, height: `${logoSize}px` }}
         />
       )}
       <div
-        className="flex flex-col justify-center min-w-0 flex-1"
+        className="flex flex-col justify-center w-full min-w-0 flex-1"
         style={{ alignItems: textAlign }}
       >
         <span

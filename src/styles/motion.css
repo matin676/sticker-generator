@@ -1,0 +1,152 @@
+:root {
+  --motion-duration-press: 140ms;
+  --motion-duration-settle: 240ms;
+  --motion-duration-reveal: 200ms;
+  --motion-ease-press: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --motion-ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-reveal: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-press: 0.01ms;
+    --motion-duration-settle: 0.01ms;
+    --motion-duration-reveal: 0.01ms;
+  }
+}
+
+.lite-motion {
+  --motion-duration-press: 0.01ms;
+  --motion-duration-settle: 0.01ms;
+  --motion-duration-reveal: 0.01ms;
+}
+
+/* Tactile button & chip press physics (compositor-only transform/opacity) */
+.tap-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--motion-duration-press) var(--motion-ease-press),
+    background-color var(--motion-duration-settle) var(--motion-ease-settle),
+    opacity var(--motion-duration-press) var(--motion-ease-press);
+}
+
+.tap-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.tap-chip {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--motion-duration-press) var(--motion-ease-press),
+    background-color var(--motion-duration-settle) var(--motion-ease-settle),
+    color var(--motion-duration-settle) var(--motion-ease-settle),
+    opacity var(--motion-duration-press) var(--motion-ease-press);
+}
+
+.tap-chip:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.tap-swatch {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--motion-duration-press) var(--motion-ease-press),
+    opacity var(--motion-duration-press) var(--motion-ease-press);
+}
+
+.tap-swatch:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* GPU-translated segmented tab pill */
+.segmented-indicator {
+  transition: transform var(--motion-duration-settle) var(--motion-ease-settle);
+  will-change: transform;
+}
+
+/* Subtle GPU-composited hover/focus highlight sweep on primary CTA */
+.print-cta {
+  position: relative;
+  overflow: hidden;
+}
+
+.print-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 75%
+  );
+  transform: translate3d(-110%, 0, 0);
+  transition: transform 420ms var(--motion-ease-settle);
+  pointer-events: none;
+}
+
+.print-cta:hover::after,
+.print-cta:focus-visible::after {
+  transform: translate3d(110%, 0, 0);
+}
+
+.lite-motion .print-cta::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .print-cta::after {
+    display: none;
+  }
+  .tap-btn:active:not(:disabled),
+  .tap-chip:active:not(:disabled),
+  .tap-swatch:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+.lite-motion .tap-btn:active:not(:disabled),
+.lite-motion .tap-chip:active:not(:disabled),
+.lite-motion .tap-swatch:active:not(:disabled) {
+  transform: none;
+}
+
+/* Scroll containment & smooth touch momentum */
+.scroll-pane {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Hardware-accelerated preview scaler */
+.sheet-scaler-inner {
+  transition: transform var(--motion-duration-settle) var(--motion-ease-settle);
+}
+
+/* Light capped reveal for preset items */
+@keyframes presetReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.preset-enter {
+  animation: presetReveal var(--motion-duration-reveal) var(--motion-ease-reveal) both;
+}
+
+.lite-motion .preset-enter {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preset-enter {
+    animation: none;
+  }
+}

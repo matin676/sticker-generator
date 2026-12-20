@@ -1,5 +1,5 @@
-import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useRef, useEffect } from "react";
+import { motion } from "framer-motion";
 import {
   Grid3X3,
   Palette,
@@ -13,15 +13,25 @@ import {
   FileImage,
   Type as TypeIcon,
   Layers,
+  Info,
+  X,
 } from "lucide-react";
 import {
   FloatingInput,
   ExpressiveStepper,
   ExpressiveToggle,
   ExpressiveSelect,
+  SegmentedControl,
 } from "../controls/FormControls";
 import { SurfaceCard } from "../controls/SurfaceCard";
 import { GridSelection } from "../controls/GridSelection";
+import { PresetManager } from "../controls/PresetManager";
+import { MOTION_TRANSITIONS } from "../../constants/motion";
+import {
+  CALIBRATION_DISMISSED_KEY,
+  safeReadStorage,
+  safeWriteStorage,
+} from "../../utils/storage";
 
 export function Sidebar({
   state,
@@ -35,12 +45,54 @@ export function Sidebar({
   removePage,
   selectPage,
   updatePageData,
+  savedPresets,
+  savePreset,
+  applyPreset,
+  renamePreset,
+  deletePreset,
+  resetToDefaults,
+  lowSpec = false,
 }) {
+  const [showCalibrationGuide, setShowCalibrationGuide] = useState(() => {
+    const dismissed = safeReadStorage(CALIBRATION_DISMISSED_KEY);
+    return dismissed !== true;
+  });
+  const [printStatus, setPrintStatus] = useState("");
+  const printStatusTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (printStatusTimerRef.current) clearTimeout(printStatusTimerRef.current);
+    };
+  }, []);
+
+  const triggerPrint = () => {
+    setPrintStatus("Opening print dialog…");
+    if (printStatusTimerRef.current) clearTimeout(printStatusTimerRef.current);
+    printStatusTimerRef.current = setTimeout(() => setPrintStatus(""), 2500);
+    handlePrint();
+  };
+
+  const dismissCalibrationGuide = () => {
+    setShowCalibrationGuide(false);
+    safeWriteStorage(CALIBRATION_DISMISSED_KEY, true);
+  };
+
+  const toggleCalibrationGuide = () => {
+    setShowCalibrationGuide((prev) => {
+      const next = !prev;
+      safeWriteStorage(CALIBRATION_DISMISSED_KEY, !next);
+      return next;
+    });
+  };
   return (
-    <aside className="w-105 h-full bg-[#FDFBFF] flex flex-col shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-10 shrink-0 relative print:hidden">
-      <div className="p-8 pb-4">
+    <aside className="w-full lg:w-100 xl:w-105 lg:h-full bg-[#FDFBFF] flex flex-col shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-10 shrink-0 relative print:hidden">
+      <div className="p-6 sm:p-8 pb-4 shrink-0">
         <div className="flex items-center gap-4 mb-2">
-          <div className="w-12 h-12 rounded-2xl bg-[#6750A4] text-white flex items-center justify-center shadow-[0_8px_16px_rgba(103,80,164,0.3)] transform -rotate-6 transition-transform hover:rotate-0 cursor-pointer">
+          <div
+            className="w-12 h-12 rounded-2xl bg-[#6750A4] text-white flex items-center justify-center shadow-[0_8px_16px_rgba(103,80,164,0.3)] transform -rotate-6 transition-transform hover:rotate-0 cursor-pointer"
+            aria-hidden="true"
+          >
             <LayoutTemplate size={24} strokeWidth={2.5} />
           </div>
           <div>
@@ -54,15 +106,18 @@ export function Sidebar({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 pb-24 hidden-scrollbar space-y-6 scroll-smooth">
+      <div className="scroll-pane flex-1 min-h-0 lg:overflow-y-auto px-4 sm:px-6 pb-6 hidden-scrollbar space-y-6 scroll-smooth">
         {/* Label Data Section */}
         {!state.multiPageEnabled && (
           <SurfaceCard
             icon={TypeIcon}
             title="Label Data"
+            lowSpec={lowSpec}
             isOpen={activeSection === "Label Data"}
             onToggle={() =>
-              setActiveSection(activeSection === "Label Data" ? "" : "Label Data")
+              setActiveSection(
+                activeSection === "Label Data" ? "" : "Label Data",
+              )
             }
           >
             <div className="space-y-4">
@@ -106,6 +161,7 @@ export function Sidebar({
         <SurfaceCard
           icon={Grid3X3}
           title="Paper & Layout"
+          lowSpec={lowSpec}
           isOpen={activeSection === "Paper & Layout"}
           onToggle={() =>
             setActiveSection(
@@ -114,6 +170,17 @@ export function Sidebar({
           }
         >
           <div className="space-y-4">
+            <PresetManager
+              savedPresets={savedPresets}
+              onApplyPreset={applyPreset}
+              onSavePreset={savePreset}
+              onRenamePreset={renamePreset}
+              onDeletePreset={deletePreset}
+              onResetDefaults={resetToDefaults}
+              lowSpec={lowSpec}
+            />
+
+            <div className="border-t border-[#EADDFF]/60 pt-4 space-y-4">
             <ExpressiveSelect
               label="Paper Template"
               id="paperSize"
@@ -132,38 +199,38 @@ export function Sidebar({
               <ExpressiveToggle
                 label="Use Custom Sticker Dimensions"
                 checked={state.useCustomDimensions}
+                lowSpec={lowSpec}
                 onChange={() =>
                   update({ useCustomDimensions: !state.useCustomDimensions })
                 }
               />
             </div>
-            <AnimatePresence>
-              {state.useCustomDimensions && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="space-y-4 overflow-hidden"
-                >
+            {state.useCustomDimensions && (
+              <motion.div
+                initial={lowSpec ? false : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={lowSpec ? MOTION_TRANSITIONS.instant : MOTION_TRANSITIONS.reveal}
+                className="space-y-4"
+              >
                   <div className="flex gap-4">
                     <FloatingInput
                       label="Width (mm)"
                       id="stickerWidthMm"
                       type="number"
-                      value={state.stickerWidthMm || ""}
-                      onChange={(val) =>
-                        update({ stickerWidthMm: parseFloat(val) || "" })
-                      }
+                      min={5}
+                      max={300}
+                      value={state.stickerWidthMm}
+                      onChange={(val) => update({ stickerWidthMm: val })}
                       placeholder="e.g. 38.1"
                     />
                     <FloatingInput
                       label="Height (mm)"
                       id="stickerHeightMm"
                       type="number"
-                      value={state.stickerHeightMm || ""}
-                      onChange={(val) =>
-                        update({ stickerHeightMm: parseFloat(val) || "" })
-                      }
+                      min={5}
+                      max={300}
+                      value={state.stickerHeightMm}
+                      onChange={(val) => update({ stickerHeightMm: val })}
                       placeholder="e.g. 21.2"
                     />
                   </div>
@@ -172,20 +239,20 @@ export function Sidebar({
                       label="Top Margin (mm)"
                       id="marginTopMm"
                       type="number"
-                      value={state.marginTopMm || ""}
-                      onChange={(val) =>
-                        update({ marginTopMm: parseFloat(val) || 0 })
-                      }
-                      placeholder="e.g. 15.2"
+                      min={0}
+                      max={200}
+                      value={state.marginTopMm}
+                      onChange={(val) => update({ marginTopMm: val })}
+                      placeholder="e.g. 10.7"
                     />
                     <FloatingInput
                       label="Left Margin (mm)"
                       id="marginLeftMm"
                       type="number"
-                      value={state.marginLeftMm || ""}
-                      onChange={(val) =>
-                        update({ marginLeftMm: parseFloat(val) || 0 })
-                      }
+                      min={0}
+                      max={200}
+                      value={state.marginLeftMm}
+                      onChange={(val) => update({ marginLeftMm: val })}
                       placeholder="e.g. 7.2"
                     />
                   </div>
@@ -194,26 +261,25 @@ export function Sidebar({
                       label="Horiz. Gap (mm)"
                       id="gapXMm"
                       type="number"
-                      value={state.gapXMm || ""}
-                      onChange={(val) =>
-                        update({ gapXMm: parseFloat(val) || 0 })
-                      }
+                      min={0}
+                      max={100}
+                      value={state.gapXMm}
+                      onChange={(val) => update({ gapXMm: val })}
                       placeholder="e.g. 2.5"
                     />
                     <FloatingInput
                       label="Vert. Gap (mm)"
                       id="gapYMm"
                       type="number"
-                      value={state.gapYMm || ""}
-                      onChange={(val) =>
-                        update({ gapYMm: parseFloat(val) || 0 })
-                      }
-                      placeholder="e.g. 2.5"
+                      min={0}
+                      max={100}
+                      value={state.gapYMm}
+                      onChange={(val) => update({ gapYMm: val })}
+                      placeholder="e.g. 0"
                     />
                   </div>
                 </motion.div>
               )}
-            </AnimatePresence>
 
             <div className="flex gap-4">
               <ExpressiveStepper
@@ -253,11 +319,18 @@ export function Sidebar({
                 />
               </div>
             )}
-            <div className="pt-2">
+            <div className="pt-2 space-y-3">
               <ExpressiveToggle
                 label="Show Die-cut Borders"
                 checked={state.showPerf}
+                lowSpec={lowSpec}
                 onChange={() => update({ showPerf: !state.showPerf })}
+              />
+              <ExpressiveToggle
+                label="Lite Motion (Low-Spec / 4GB RAM)"
+                checked={lowSpec}
+                lowSpec={lowSpec}
+                onChange={() => update({ liteMotion: !lowSpec })}
               />
             </div>
 
@@ -267,6 +340,7 @@ export function Sidebar({
               selection={state.selection}
               onChange={(sel) => update({ selection: sel })}
             />
+            </div>
           </div>
         </SurfaceCard>
 
@@ -274,6 +348,7 @@ export function Sidebar({
         <SurfaceCard
           icon={Palette}
           title="Typography & Style"
+          lowSpec={lowSpec}
           isOpen={activeSection === "Typography & Style"}
           onToggle={() =>
             setActiveSection(
@@ -324,37 +399,56 @@ export function Sidebar({
             />
 
             <div>
-              <label className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-3 pl-2">
+              <span
+                id="text-align-label"
+                className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-3 pl-2"
+              >
                 Text Alignment
-              </label>
-              <div className="flex bg-[#F4EFF4] p-1.5 rounded-[20px]">
-                {["left", "center", "right"].map((align) => (
-                  <button
-                    key={align}
-                    type="button"
-                    onClick={() => update({ textAlign: align })}
-                    className={`flex-1 flex justify-center py-2.5 rounded-2xl transition-all cursor-pointer border-none outline-none ${state.textAlign === align ? "bg-white text-[#6750A4] shadow-sm" : "bg-transparent text-[#49454F] hover:text-[#1C1B1F]"}`}
-                  >
-                    {align === "left" && <AlignLeft size={18} />}
-                    {align === "center" && <AlignCenter size={18} />}
-                    {align === "right" && <AlignRight size={18} />}
-                  </button>
-                ))}
-              </div>
+              </span>
+              <SegmentedControl
+                labelId="text-align-label"
+                value={state.textAlign}
+                onChange={(align) => update({ textAlign: align })}
+                items={[
+                  {
+                    value: "left",
+                    ariaLabel: "Align text left",
+                    content: <AlignLeft size={18} aria-hidden="true" />,
+                  },
+                  {
+                    value: "center",
+                    ariaLabel: "Align text center",
+                    content: <AlignCenter size={18} aria-hidden="true" />,
+                  },
+                  {
+                    value: "right",
+                    ariaLabel: "Align text right",
+                    content: <AlignRight size={18} aria-hidden="true" />,
+                  },
+                ]}
+              />
             </div>
 
             <div className="flex gap-4">
               <div className="flex-1 bg-[#F4EFF4] p-3 rounded-2xl">
-                <label className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-2">
+                <label
+                  htmlFor="textColorPicker"
+                  className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-2"
+                >
                   Text Color
                 </label>
                 <div className="bg-white rounded-xl p-2 flex items-center gap-3">
-                  <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 shadow-[0_0_0_1px_rgba(0,0,0,0.1)]">
+                  <div
+                    className="relative w-8 h-8 rounded-full shrink-0 border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.12)] focus-within:ring-2 focus-within:ring-[#6750A4] focus-within:ring-offset-1 transition-shadow"
+                    style={{ backgroundColor: state.textColor }}
+                  >
                     <input
+                      id="textColorPicker"
                       type="color"
+                      aria-label="Text Color"
                       value={state.textColor}
                       onChange={(e) => update({ textColor: e.target.value })}
-                      className="absolute w-12 h-12 cursor-pointer border-none p-0"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                     />
                   </div>
                   <span className="text-xs font-bold text-[#1C1B1F] uppercase tracking-wider">
@@ -364,16 +458,24 @@ export function Sidebar({
               </div>
 
               <div className="flex-1 bg-[#F4EFF4] p-3 rounded-2xl">
-                <label className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-2">
+                <label
+                  htmlFor="bgColorPicker"
+                  className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-2"
+                >
                   Background
                 </label>
                 <div className="bg-white rounded-xl p-2 flex items-center gap-3">
-                  <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 shadow-[0_0_0_1px_rgba(0,0,0,0.1)]">
+                  <div
+                    className="relative w-8 h-8 rounded-full shrink-0 border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.12)] focus-within:ring-2 focus-within:ring-[#6750A4] focus-within:ring-offset-1 transition-shadow"
+                    style={{ backgroundColor: state.bgColor }}
+                  >
                     <input
+                      id="bgColorPicker"
                       type="color"
+                      aria-label="Background Color"
                       value={state.bgColor}
                       onChange={(e) => update({ bgColor: e.target.value })}
-                      className="absolute w-12 h-12 cursor-pointer border-none p-0"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                     />
                   </div>
                   <span className="text-xs font-bold text-[#1C1B1F] uppercase tracking-wider">
@@ -384,10 +486,17 @@ export function Sidebar({
             </div>
 
             <div>
-              <label className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-3 pl-2">
+              <span
+                id="color-presets-label"
+                className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-3 pl-2"
+              >
                 Color Presets
-              </label>
-              <div className="bg-[#F4EFF4] p-2.5 rounded-full flex justify-between items-center">
+              </span>
+              <div
+                role="group"
+                aria-labelledby="color-presets-label"
+                className="bg-[#F4EFF4] p-2.5 rounded-full flex justify-between items-center"
+              >
                 {[
                   { text: "#1a1d23", bg: "#ffffff", name: "Default" },
                   { text: "#1e3a5f", bg: "#e8f4fd", name: "Blue" },
@@ -405,10 +514,14 @@ export function Sidebar({
                   return (
                     <button
                       key={preset.name}
+                      type="button"
+                      title={preset.name}
+                      aria-label={`Color preset: ${preset.name}`}
+                      aria-pressed={isActive}
                       onClick={() =>
                         update({ textColor: preset.text, bgColor: preset.bg })
                       }
-                      className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all border border-black/5 cursor-pointer hover:scale-110 ${isActive ? "ring-2 ring-[#6750A4] ring-offset-2 ring-offset-[#F4EFF4]" : ""}`}
+                      className={`tap-swatch w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs border border-black/5 cursor-pointer hover:scale-105 outline-none focus-visible:ring-2 focus-visible:ring-[#6750A4] ${isActive ? "scale-105 ring-2 ring-[#6750A4] ring-offset-2 ring-offset-[#F4EFF4]" : ""}`}
                       style={{ backgroundColor: preset.bg, color: preset.text }}
                     >
                       A
@@ -424,6 +537,7 @@ export function Sidebar({
         <SurfaceCard
           icon={ImageIcon}
           title="Logo / Icon"
+          lowSpec={lowSpec}
           isOpen={activeSection === "Branding"}
           onToggle={() =>
             setActiveSection(activeSection === "Branding" ? "" : "Branding")
@@ -453,51 +567,58 @@ export function Sidebar({
                 <div className="relative p-4 border-2 border-[#EADDFF] rounded-3xl bg-white group flex justify-center">
                   <img
                     src={state.logoUrl}
-                    alt="Logo"
+                    alt="Uploaded sticker logo"
                     className="max-h-24 object-contain"
                   />
                   <button
+                    type="button"
+                    aria-label="Remove logo"
                     onClick={removeLogo}
-                    className="absolute -top-3 -right-3 w-8 h-8 bg-[#BA1A1A] text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all hover:scale-110 shadow-md border-none cursor-pointer"
+                    className="tap-chip absolute -top-3 -right-3 w-8 h-8 bg-[#BA1A1A] text-white rounded-full flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 shadow-md border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#BA1A1A] focus-visible:ring-offset-2"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={14} aria-hidden="true" />
                   </button>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block pl-2">
-                    Logo Size
+                  <label
+                    htmlFor="logoSizeRange"
+                    className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block pl-2"
+                  >
+                    Logo Size ({state.logoSize}px)
                   </label>
                   <input
+                    id="logoSizeRange"
                     type="range"
                     min="10"
                     max="60"
                     value={state.logoSize}
                     onChange={(e) =>
-                      update({ logoSize: parseInt(e.target.value) })
+                      update({ logoSize: parseInt(e.target.value, 10) })
                     }
                     className="w-full"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-3 pl-2">
+                  <span
+                    id="logo-pos-label"
+                    className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase block mb-3 pl-2"
+                  >
                     Logo Position
-                  </label>
-                  <div className="flex bg-[#F4EFF4] p-1.5 rounded-[20px]">
-                    {["top", "bottom", "left", "right"].map((pos) => (
-                      <button
-                        key={pos}
-                        type="button"
-                        onClick={() => update({ logoPosition: pos })}
-                        className={`flex-1 flex justify-center py-2.5 rounded-2xl transition-all cursor-pointer border-none outline-none font-bold text-[11px] tracking-wide uppercase ${
-                          state.logoPosition === pos
-                            ? "bg-white text-[#6750A4] shadow-sm"
-                            : "bg-transparent text-[#49454F] hover:text-[#1C1B1F]"
-                        }`}
-                      >
-                        {pos}
-                      </button>
-                    ))}
-                  </div>
+                  </span>
+                  <SegmentedControl
+                    labelId="logo-pos-label"
+                    value={state.logoPosition}
+                    onChange={(pos) => update({ logoPosition: pos })}
+                    items={["top", "bottom", "left", "right"].map((pos) => ({
+                      value: pos,
+                      ariaLabel: `Position logo ${pos}`,
+                      content: (
+                        <span className="font-bold text-[11px] tracking-wide uppercase">
+                          {pos}
+                        </span>
+                      ),
+                    }))}
+                  />
                 </div>
               </div>
             )}
@@ -508,9 +629,12 @@ export function Sidebar({
         <SurfaceCard
           icon={Layers}
           title="Multi-Page Data"
+          lowSpec={lowSpec}
           isOpen={activeSection === "Multi-Page Data"}
           onToggle={() =>
-            setActiveSection(activeSection === "Multi-Page Data" ? "" : "Multi-Page Data")
+            setActiveSection(
+              activeSection === "Multi-Page Data" ? "" : "Multi-Page Data",
+            )
           }
         >
           <div className="space-y-4">
@@ -518,77 +642,108 @@ export function Sidebar({
               <ExpressiveToggle
                 label="Enable Multi-Page Printing"
                 checked={state.multiPageEnabled}
-                onChange={() => update({ multiPageEnabled: !state.multiPageEnabled })}
+                lowSpec={lowSpec}
+                onChange={() =>
+                  update({ multiPageEnabled: !state.multiPageEnabled })
+                }
               />
             </div>
-            
-            <AnimatePresence>
-              {state.multiPageEnabled && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="space-y-4 overflow-hidden"
-                >
+
+            {state.multiPageEnabled && (
+              <motion.div
+                initial={lowSpec ? false : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={lowSpec ? MOTION_TRANSITIONS.instant : MOTION_TRANSITIONS.reveal}
+                className="space-y-4"
+              >
+                  <FloatingInput
+                    label="Currency (All Pages)"
+                    id="multiPagePriceText"
+                    value={state.priceText}
+                    onChange={(val) => update({ priceText: val })}
+                    placeholder="Rs."
+                  />
+
                   <div className="flex justify-between items-center bg-[#EADDFF] p-2 pl-4 rounded-xl">
                     <span className="text-[11px] font-bold text-[#21005D] uppercase tracking-wider">
                       Pages ({state.pages?.length || 0})
                     </span>
                     <button
+                      type="button"
                       onClick={addPage}
-                      className="px-3 py-1 bg-[#6750A4] text-white rounded-lg text-xs font-bold hover:bg-[#5a468f] transition-colors border-none cursor-pointer"
+                      className="tap-chip px-3 py-1 bg-[#6750A4] text-white rounded-lg text-xs font-bold hover:bg-[#5a468f] border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#21005D]"
                     >
                       + Add Page
                     </button>
                   </div>
-                  
-                  <div className="space-y-2 max-h-80 overflow-y-auto hidden-scrollbar pr-1">
+
+                  <div className="scroll-pane space-y-2 max-h-80 overflow-y-auto hidden-scrollbar pr-1">
                     {state.pages?.map((p, index) => (
-                      <div 
+                      <div
                         key={p.id}
                         className={`p-3 rounded-xl border-2 transition-all cursor-pointer ${
-                          state.activePageIndex === index 
-                            ? "border-[#6750A4] bg-white shadow-sm" 
+                          state.activePageIndex === index
+                            ? "border-[#6750A4] bg-white shadow-sm"
                             : "border-transparent bg-[#F4EFF4] hover:bg-[#EADDFF]/50"
                         }`}
                         onClick={() => selectPage(index)}
                       >
                         <div className="flex justify-between items-center mb-3">
-                          <span className="text-xs font-bold text-[#1C1B1F]">Page {index + 1}</span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              selectPage(index);
+                            }}
+                            className="text-xs font-bold text-[#1C1B1F] bg-transparent border-none p-0 cursor-pointer outline-none focus-visible:underline"
+                          >
+                            Page {index + 1}
+                          </button>
                           {state.pages.length > 1 && (
                             <button
+                              type="button"
+                              aria-label={`Delete Page ${index + 1}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 removePage(index);
                               }}
-                              className="text-[#BA1A1A] hover:bg-[#BA1A1A]/10 p-1.5 rounded-full transition-colors border-none bg-transparent cursor-pointer"
+                              className="text-[#BA1A1A] hover:bg-[#BA1A1A]/10 p-1.5 rounded-full transition-colors border-none bg-transparent cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#BA1A1A]"
                             >
-                              <Trash2 size={14} />
+                              <Trash2 size={14} aria-hidden="true" />
                             </button>
                           )}
                         </div>
-                        
+
                         {state.activePageIndex === index && (
-                          <div className="space-y-3 cursor-default" onClick={(e) => e.stopPropagation()}>
+                          <div
+                            className="space-y-3 cursor-default"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <FloatingInput
                               label="Line 1 (Item Name)"
                               id={`page-line1-${p.id}`}
                               value={p.line1}
-                              onChange={(val) => updatePageData(index, "line1", val)}
+                              onChange={(val) =>
+                                updatePageData(index, "line1", val)
+                              }
                               placeholder="e.g. ITEM NAME:"
                             />
                             <FloatingInput
                               label="Line 2 (Code/Details)"
                               id={`page-line2-${p.id}`}
                               value={p.line2}
-                              onChange={(val) => updatePageData(index, "line2", val)}
+                              onChange={(val) =>
+                                updatePageData(index, "line2", val)
+                              }
                               placeholder="e.g. STK-9100"
                             />
                             <FloatingInput
                               label="Price Amount"
                               id={`page-price-${p.id}`}
                               value={p.priceAmount}
-                              onChange={(val) => updatePageData(index, "priceAmount", val)}
+                              onChange={(val) =>
+                                updatePageData(index, "priceAmount", val)
+                              }
                               placeholder="1450/-"
                             />
                           </div>
@@ -603,19 +758,70 @@ export function Sidebar({
                   </div>
                 </motion.div>
               )}
-            </AnimatePresence>
           </div>
         </SurfaceCard>
       </div>
 
-      <div className="absolute bottom-0 left-0 w-full p-6 bg-linear-to-t from-[#FDFBFF] via-[#FDFBFF] to-transparent pointer-events-none">
-        <button
-          onClick={handlePrint}
-          className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-[#6750A4] text-white rounded-[20px] font-bold text-[15px] tracking-wide shadow-[0_8px_24px_rgba(103,80,164,0.25)] hover:shadow-[0_12px_32px_rgba(103,80,164,0.4)] hover:bg-[#5a468f] hover:-translate-y-1 transition-all cursor-pointer border-none pointer-events-auto"
-        >
-          <Printer size={20} />
-          Print Sheet
-        </button>
+      <div className="shrink-0 sticky lg:static bottom-0 z-20 w-full p-4 sm:p-6 bg-[#FDFBFF] border-t border-[#EADDFF]/40 space-y-3">
+        {showCalibrationGuide && (
+          <div
+            role="note"
+            className="bg-[#F4EFF4] border border-[#EADDFF] rounded-2xl p-3 text-[11px] text-[#49454F] space-y-1.5 relative"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-[#6750A4] uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                <Info size={12} aria-hidden="true" />
+                Print Calibration & PDF Tip
+              </span>
+              <button
+                type="button"
+                aria-label="Dismiss print calibration guide"
+                onClick={dismissCalibrationGuide}
+                className="p-1 rounded-full text-[#49454F] hover:bg-white transition-colors bg-transparent border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#6750A4]"
+              >
+                <X size={12} aria-hidden="true" />
+              </button>
+            </div>
+            <p className="leading-snug">
+              Set <strong className="text-[#1C1B1F]">Scale: 100%</strong>,{" "}
+              <strong className="text-[#1C1B1F]">Margins: None</strong>, and{" "}
+              <strong className="text-[#1C1B1F]">Headers &amp; footers: Off</strong>.
+            </p>
+            <p className="leading-snug text-[#49454F]/90">
+              On mobile or shared printers, choose{" "}
+              <strong className="text-[#1C1B1F]">Destination → Save as PDF</strong>{" "}
+              for exact archival export.
+            </p>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={triggerPrint}
+            className="tap-btn print-cta flex-1 flex items-center justify-center gap-3 px-6 py-4 bg-[#6750A4] text-white rounded-[20px] font-bold text-[15px] tracking-wide shadow-[0_8px_24px_rgba(103,80,164,0.25)] hover:bg-[#5a468f] cursor-pointer border-none outline-none focus-visible:ring-2 focus-visible:ring-[#21005D] focus-visible:ring-offset-2"
+          >
+            <Printer size={20} aria-hidden="true" />
+            Print Sheet
+          </button>
+          <button
+            type="button"
+            aria-label={showCalibrationGuide ? "Hide print tips" : "Show print calibration and PDF tips"}
+            aria-expanded={showCalibrationGuide}
+            onClick={toggleCalibrationGuide}
+            title="Print calibration & Save as PDF guide"
+            className={`tap-chip w-13 h-14 shrink-0 rounded-[20px] flex items-center justify-center border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#6750A4] ${
+              showCalibrationGuide
+                ? "bg-[#EADDFF] text-[#21005D]"
+                : "bg-[#F4EFF4] text-[#49454F] hover:bg-[#EADDFF]"
+            }`}
+          >
+            <Info size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="sr-only" role="status" aria-live="polite">
+          {printStatus}
+        </div>
       </div>
     </aside>
   );

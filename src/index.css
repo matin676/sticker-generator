@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/motion.css";
 
 @theme {
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
@@ -42,22 +43,9 @@ input[type="number"] {
 
 /* Material You style color picker */
 input[type="color"] {
-  -webkit-appearance: none;
-  appearance: none;
   border: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  cursor: pointer;
-  background: transparent;
-}
-input[type="color"]::-webkit-color-swatch-wrapper {
   padding: 0;
-}
-input[type="color"]::-webkit-color-swatch {
-  border: 2px solid white;
-  border-radius: 50%;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  cursor: pointer;
 }
 
 /* Range slider (Material Expressive) */
@@ -98,15 +86,20 @@ input[type="range"]::-webkit-slider-thumb:hover {
   opacity: 0.12;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 0mm;
+}
+
 /* Print styles (pristine output only) */
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 0mm;
-  }
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    animation: none !important;
+    transition: none !important;
+    backdrop-filter: none !important;
+    filter: none !important;
   }
   html, body, #root {
     height: auto !important;
@@ -118,7 +111,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
     overflow: visible !important;
     display: block !important;
   }
-  .no-print {
+  .no-print,
+  .print-cta::after {
     display: none !important;
   }
   .hidden.print\:block {
@@ -135,8 +129,47 @@ input[type="range"]::-webkit-slider-thumb:hover {
     box-shadow: none !important;
     border-radius: 0 !important;
   }
+  .sheet-scaler {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .sheet-scaler + .sheet-scaler {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+  .sheet-scaler-inner {
+    transform: none !important;
+    width: auto !important;
+    height: auto !important;
+  }
+  .a4-sheet {
+    width: 210mm !important;
+    height: calc(297mm - 0.4mm) !important;
+    max-width: 210mm !important;
+    max-height: calc(297mm - 0.4mm) !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .a4-sheet + .a4-sheet {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
   .a4-sheet .sticker-cell {
+    padding: var(--print-cell-padding) !important;
+    gap: var(--print-cell-gap) !important;
     font-size: var(--print-base-size) !important;
+  }
+  .a4-sheet .sticker-cell .print-logo {
+    width: var(--print-logo-size) !important;
+    height: var(--print-logo-size) !important;
   }
   .a4-sheet .sticker-cell .print-line1 {
     font-size: var(--print-base-size) !important;
@@ -146,31 +179,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   }
   .a4-sheet .sticker-cell .print-price {
     font-size: var(--print-price-size) !important;
-  }
-  .sheet-wrapper-container {
-    margin: 0 !important;
-    padding: 0 !important;
-    box-shadow: none !important;
-    border: none !important;
-    position: relative !important;
-    width: 100% !important;
-    page-break-inside: avoid !important;
-  }
-  .sheet-wrapper-container + .sheet-wrapper-container {
-    page-break-before: always !important;
-  }
-  .a4-sheet {
-    width: 210mm !important;
-    height: 297mm !important;
-    max-width: 210mm !important;
-    max-height: 297mm !important;
-    box-shadow: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    overflow: hidden !important;
-    page-break-inside: avoid !important;
-    page-break-after: avoid !important;
+    margin-top: var(--print-price-mt) !important;
   }
   .sticker-cell.excluded {
     opacity: 0 !important;
@@ -188,6 +197,10 @@ input[type="range"]::-webkit-slider-thumb:hover {
     padding-left: var(--margin-left-mm) !important;
     column-gap: var(--gap-x-mm) !important;
     row-gap: var(--gap-y-mm) !important;
+  }
+  .standard-layout-grid {
+    padding: var(--print-margin) !important;
+    gap: var(--print-gap) !important;
   }
 }
 
