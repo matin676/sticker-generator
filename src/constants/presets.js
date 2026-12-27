@@ -85,6 +85,7 @@ const PRESET_KEYS = [
   "stickerWidthMm",
   "stickerHeightMm",
   "useCustomDimensions",
+  "autoFitText",
 ];
 
 /**

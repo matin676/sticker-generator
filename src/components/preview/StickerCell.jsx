@@ -4,6 +4,7 @@ import { cn } from "../../utils/classNames";
 function StickerCellComponent({
   selected,
   showPerf,
+  isCalibrationTest = false,
   cellFlexDirection,
   cellAlignItems,
   cellJustifyContent,
@@ -18,6 +19,7 @@ function StickerCellComponent({
   fontWeight,
   textColor,
   pricePx,
+  priceMarginTopPx,
   line1,
   line2,
   displayPrice,
@@ -26,19 +28,28 @@ function StickerCellComponent({
     return (
       <div
         aria-hidden="true"
-        className={cn("sticker-cell excluded", hasCustomDims && "custom-dim-cell")}
+        className={cn(
+          "sticker-cell excluded",
+          hasCustomDims && "custom-dim-cell",
+          isCalibrationTest && "calibration-cell",
+        )}
       />
     );
   }
 
   return (
     <div
-      className={cn("sticker-cell relative", showPerf && "perf", hasCustomDims && "custom-dim-cell")}
+      className={cn(
+        "sticker-cell relative",
+        (showPerf || isCalibrationTest) && "perf",
+        isCalibrationTest && "calibration-cell",
+        hasCustomDims && "custom-dim-cell",
+      )}
       style={{
         flexDirection: cellFlexDirection,
         alignItems: cellAlignItems,
         justifyContent: cellJustifyContent,
-        backgroundColor: bgColor,
+        backgroundColor: isCalibrationTest ? "transparent" : bgColor,
         gap,
         padding,
       }}
@@ -52,7 +63,7 @@ function StickerCellComponent({
         />
       )}
       <div
-        className="flex flex-col justify-center w-full min-w-0 flex-1"
+        className="flex flex-col justify-center w-full min-w-0 min-h-0 max-h-full overflow-hidden flex-1"
         style={{ alignItems: textAlign }}
       >
         <span
@@ -69,8 +80,13 @@ function StickerCellComponent({
         </span>
         {displayPrice && (
           <span
-            className="print-price leading-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-full mt-1"
-            style={{ fontSize: `${pricePx}px`, fontWeight: 800, color: textColor }}
+            className="print-price leading-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-full"
+            style={{
+              fontSize: `${pricePx}px`,
+              fontWeight: 800,
+              color: textColor,
+              marginTop: `${priceMarginTopPx}px`,
+            }}
           >
             {displayPrice}
           </span>

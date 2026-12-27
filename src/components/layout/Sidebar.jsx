@@ -15,6 +15,8 @@ import {
   Layers,
   Info,
   X,
+  Crosshair,
+  RotateCcw,
 } from "lucide-react";
 import {
   FloatingInput,
@@ -52,6 +54,9 @@ export function Sidebar({
   deletePreset,
   resetToDefaults,
   lowSpec = false,
+  calibrationTestMode = false,
+  setCalibrationTestMode,
+  onPrintCalibrationTest,
 }) {
   const [showCalibrationGuide, setShowCalibrationGuide] = useState(() => {
     const dismissed = safeReadStorage(CALIBRATION_DISMISSED_KEY);
@@ -327,6 +332,12 @@ export function Sidebar({
                 onChange={() => update({ showPerf: !state.showPerf })}
               />
               <ExpressiveToggle
+                label="Auto-Fit Text Inside Cells"
+                checked={state.autoFitText}
+                lowSpec={lowSpec}
+                onChange={() => update({ autoFitText: !state.autoFitText })}
+              />
+              <ExpressiveToggle
                 label="Lite Motion (Low-Spec / 4GB RAM)"
                 checked={lowSpec}
                 lowSpec={lowSpec}
@@ -334,12 +345,101 @@ export function Sidebar({
               />
             </div>
 
+            <ExpressiveStepper
+              label="Skip Top Rows (Reuse Partial Sheet)"
+              id="skipRows"
+              value={state.skipRows || 0}
+              min={0}
+              max={Math.max(0, state.rows - 1)}
+              onChange={(val) => update({ skipRows: val })}
+            />
+
             <GridSelection
               rows={state.rows}
               cols={state.cols}
               selection={state.selection}
               onChange={(sel) => update({ selection: sel })}
             />
+
+            <div className="border-t border-[#EADDFF]/60 pt-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold tracking-widest text-[#6750A4] uppercase pl-1 flex items-center gap-1.5">
+                  <Crosshair size={12} aria-hidden="true" />
+                  Printer Calibration
+                </span>
+                {(state.printOffsetXMm !== 0 ||
+                  state.printOffsetYMm !== 0 ||
+                  state.printSkewDeg !== 0) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      update({
+                        printOffsetXMm: 0,
+                        printOffsetYMm: 0,
+                        printSkewDeg: 0,
+                      })
+                    }
+                    className="tap-chip flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F4EFF4] text-[#49454F] text-[10px] font-bold hover:bg-[#EADDFF] hover:text-[#21005D] border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#6750A4]"
+                  >
+                    <RotateCcw size={10} aria-hidden="true" />
+                    Zero Offsets
+                  </button>
+                )}
+              </div>
+
+              <div className="flex gap-3">
+                <ExpressiveStepper
+                  label="X Offset (mm)"
+                  id="printOffsetXMm"
+                  value={state.printOffsetXMm || 0}
+                  min={-5}
+                  max={5}
+                  step={0.25}
+                  onChange={(val) => update({ printOffsetXMm: val })}
+                />
+                <ExpressiveStepper
+                  label="Y Offset (mm)"
+                  id="printOffsetYMm"
+                  value={state.printOffsetYMm || 0}
+                  min={-5}
+                  max={5}
+                  step={0.25}
+                  onChange={(val) => update({ printOffsetYMm: val })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <ExpressiveStepper
+                  label="Skew Nudge (°)"
+                  id="printSkewDeg"
+                  value={state.printSkewDeg || 0}
+                  min={-1.5}
+                  max={1.5}
+                  step={0.1}
+                  onChange={(val) => update({ printSkewDeg: val })}
+                />
+                <p className="text-[10px] text-[#49454F] leading-snug px-1">
+                  Skew angle is a software workaround for roller drift—tighten paper-tray guides first.
+                </p>
+              </div>
+
+              <div className="p-3 bg-[#F4EFF4] rounded-2xl space-y-2.5">
+                <ExpressiveToggle
+                  label="Alignment Crosshair Overlay"
+                  checked={calibrationTestMode}
+                  lowSpec={lowSpec}
+                  onChange={() => setCalibrationTestMode?.(!calibrationTestMode)}
+                />
+                <button
+                  type="button"
+                  onClick={onPrintCalibrationTest}
+                  className="tap-chip w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-white text-[#6750A4] rounded-xl text-xs font-bold border border-[#EADDFF] hover:bg-[#EADDFF]/60 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#6750A4]"
+                >
+                  <Crosshair size={14} aria-hidden="true" />
+                  Print Alignment Test (Plain Paper)
+                </button>
+              </div>
+            </div>
             </div>
           </div>
         </SurfaceCard>
@@ -783,14 +883,14 @@ export function Sidebar({
               </button>
             </div>
             <p className="leading-snug">
-              Set <strong className="text-[#1C1B1F]">Scale: 100%</strong>,{" "}
+              Set <strong className="text-[#1C1B1F]">Scale: Actual Size / 100%</strong>,{" "}
+              <strong className="text-[#1C1B1F]">Fit to Page: Off</strong>,{" "}
               <strong className="text-[#1C1B1F]">Margins: None</strong>, and{" "}
               <strong className="text-[#1C1B1F]">Headers &amp; footers: Off</strong>.
             </p>
             <p className="leading-snug text-[#49454F]/90">
-              On mobile or shared printers, choose{" "}
-              <strong className="text-[#1C1B1F]">Destination → Save as PDF</strong>{" "}
-              for exact archival export.
+              Select <strong className="text-[#1C1B1F]">Media Type: Labels / Heavy</strong> if supported, or choose{" "}
+              <strong className="text-[#1C1B1F]">Save as PDF</strong> to verify alignment before printing sheets.
             </p>
           </div>
         )}

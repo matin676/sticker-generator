@@ -5,6 +5,7 @@ import { formatDisplayPrice } from "../../utils/formatPrice";
 
 export function MainCanvas({
   state,
+  calibrationTestMode,
   isInstallable,
   handleInstallClick,
   paperConfig,
@@ -69,6 +70,8 @@ export function MainCanvas({
           line2={line2}
           displayPrice={displayPrice}
           cells={cells}
+          rows={state.rows}
+          cols={state.cols}
           gridStyle={gridStyle}
           paperConfig={paperConfig}
           showPerf={state.showPerf}
@@ -78,6 +81,7 @@ export function MainCanvas({
           fontWeight={state.fontWeight}
           logoUrl={state.logoUrl}
           logoSize={state.logoSize}
+          logoPosition={state.logoPosition}
           margin={state.margin}
           gap={state.gap}
           stickerWidthMm={state.stickerWidthMm}
@@ -86,6 +90,11 @@ export function MainCanvas({
           marginLeftMm={state.marginLeftMm}
           gapXMm={state.gapXMm}
           gapYMm={state.gapYMm}
+          autoFitText={state.autoFitText}
+          calibrationTestMode={calibrationTestMode}
+          printOffsetXMm={state.printOffsetXMm}
+          printOffsetYMm={state.printOffsetYMm}
+          printSkewDeg={state.printSkewDeg}
           scaleRatio={scaleRatio}
           basePx={basePx}
           pricePx={pricePx}

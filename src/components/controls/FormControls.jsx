@@ -98,10 +98,26 @@ export function FloatingInput({
   );
 }
 
-export function ExpressiveStepper({ label, id, value, min, max, onChange }) {
+function roundToStep(val, stepSize) {
+  if (Number.isInteger(stepSize)) return Math.round(val);
+  const decimals = (String(stepSize).split(".")[1] || "").length;
+  const factor = 10 ** decimals;
+  return Math.round(val * factor) / factor;
+}
+
+export function ExpressiveStepper({
+  label,
+  id,
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+}) {
   const [draft, setDraft] = useState(null);
   const [pressedDir, setPressedDir] = useState(null);
 
+  const isFractional = !Number.isInteger(step);
   const latestValueRef = useRef(Number(value));
   latestValueRef.current = Number(value);
   const holdTimeoutRef = useRef(null);
@@ -126,14 +142,15 @@ export function ExpressiveStepper({ label, id, value, min, max, onChange }) {
     (dir) => {
       setDraft(null);
       const current = latestValueRef.current;
-      const next = Math.min(max, Math.max(min, current + dir));
+      const rawNext = current + dir * step;
+      const next = roundToStep(Math.min(max, Math.max(min, rawNext)), step);
       if (next !== current) {
         latestValueRef.current = next;
         onChange(next);
       }
       return next;
     },
-    [max, min, onChange],
+    [max, min, step, onChange],
   );
 
   const startHold = (dir, e) => {
@@ -168,17 +185,19 @@ export function ExpressiveStepper({ label, id, value, min, max, onChange }) {
   const handleInputChange = (e) => {
     const raw = e.target.value;
     setDraft(raw);
-    if (raw === "") return;
-    const v = parseInt(raw, 10);
-    if (!Number.isNaN(v) && v >= min && v <= max) {
-      onChange(v);
+    if (raw === "" || raw === "-" || raw.endsWith(".")) return;
+    const v = isFractional ? parseFloat(raw) : parseInt(raw, 10);
+    if (Number.isFinite(v) && v >= min && v <= max) {
+      onChange(roundToStep(v, step));
     }
   };
 
   const commitDraft = () => {
     if (draft === null) return;
-    const v = parseInt(draft, 10);
-    const finalVal = Number.isNaN(v) ? value : Math.min(max, Math.max(min, v));
+    const v = isFractional ? parseFloat(draft) : parseInt(draft, 10);
+    const finalVal = Number.isFinite(v)
+      ? roundToStep(Math.min(max, Math.max(min, v)), step)
+      : value;
     onChange(finalVal);
     setDraft(null);
   };
@@ -187,7 +206,7 @@ export function ExpressiveStepper({ label, id, value, min, max, onChange }) {
     <div className="flex-1 relative group min-w-0 h-14">
       <label
         htmlFor={id}
-        className="absolute left-4 top-2 text-[10px] font-bold tracking-widest text-[#6750A4] uppercase pointer-events-none z-10"
+        className="absolute left-4 top-2 text-[10px] font-bold tracking-widest text-[#6750A4] uppercase pointer-events-none z-10 truncate max-w-[calc(100%-2rem)]"
       >
         {label}
       </label>
@@ -203,9 +222,9 @@ export function ExpressiveStepper({ label, id, value, min, max, onChange }) {
           onClick={() => handleStepClick(-1)}
           disabled={Number(value) <= min}
           style={pressedDir === -1 ? { transform: "scale(0.94)" } : undefined}
-          className="tap-chip w-10 shrink-0 h-full flex items-center justify-center rounded-xl bg-transparent text-[#49454F] hover:bg-[#EADDFF] hover:text-[#21005D] disabled:opacity-35 disabled:cursor-not-allowed border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#6750A4]"
+          className="tap-chip w-9 shrink-0 h-full flex items-center justify-center rounded-xl bg-transparent text-[#49454F] hover:bg-[#EADDFF] hover:text-[#21005D] disabled:opacity-35 disabled:cursor-not-allowed border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#6750A4]"
         >
-          <Minus size={16} strokeWidth={2.5} aria-hidden="true" />
+          <Minus size={15} strokeWidth={2.5} aria-hidden="true" />
         </button>
         <input
           type="number"
@@ -213,6 +232,7 @@ export function ExpressiveStepper({ label, id, value, min, max, onChange }) {
           value={draft !== null ? draft : value}
           min={min}
           max={max}
+          step={step}
           onFocus={() => setDraft(String(value))}
           onChange={handleInputChange}
           onBlur={commitDraft}
@@ -232,9 +252,9 @@ export function ExpressiveStepper({ label, id, value, min, max, onChange }) {
           onClick={() => handleStepClick(1)}
           disabled={Number(value) >= max}
           style={pressedDir === 1 ? { transform: "scale(0.94)" } : undefined}
-          className="tap-chip w-10 shrink-0 h-full flex items-center justify-center rounded-xl bg-transparent text-[#49454F] hover:bg-[#EADDFF] hover:text-[#21005D] disabled:opacity-35 disabled:cursor-not-allowed border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#6750A4]"
+          className="tap-chip w-9 shrink-0 h-full flex items-center justify-center rounded-xl bg-transparent text-[#49454F] hover:bg-[#EADDFF] hover:text-[#21005D] disabled:opacity-35 disabled:cursor-not-allowed border-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#6750A4]"
         >
-          <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
+          <Plus size={15} strokeWidth={2.5} aria-hidden="true" />
         </button>
       </div>
     </div>

@@ -33,6 +33,8 @@ export default function App() {
     canUndoReset,
     undoReset,
     dismissUndoReset,
+    calibrationTestMode,
+    setCalibrationTestMode,
   } = useStickerState();
 
   const { isInstallable, handleInstallClick } = usePWAInstall();
@@ -42,6 +44,20 @@ export default function App() {
   const handlePrint = useCallback(() => {
     window.print();
   }, []);
+
+  const handlePrintCalibrationTest = useCallback(() => {
+    const wasActive = calibrationTestMode;
+    setCalibrationTestMode(true);
+    const restore = () => {
+      if (!wasActive) setCalibrationTestMode(false);
+    };
+    window.addEventListener("afterprint", restore, { once: true });
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+  }, [calibrationTestMode, setCalibrationTestMode]);
 
   useEffect(() => {
     if (!canUndoReset) return;
@@ -67,16 +83,17 @@ export default function App() {
     for (let r = 0; r < state.rows; r++) {
       for (let c = 0; c < state.cols; c++) {
         const selected =
-          !state.selection ||
-          (r >= state.selection.r1 &&
-            r <= state.selection.r2 &&
-            c >= state.selection.c1 &&
-            c <= state.selection.c2);
+          r >= (state.skipRows || 0) &&
+          (!state.selection ||
+            (r >= state.selection.r1 &&
+              r <= state.selection.r2 &&
+              c >= state.selection.c1 &&
+              c <= state.selection.c2));
         arr.push({ r, c, selected });
       }
     }
     return arr;
-  }, [state.rows, state.cols, state.selection]);
+  }, [state.rows, state.cols, state.skipRows, state.selection]);
 
   const previewLine1 = isLargeGrid ? deferredLine1 : state.line1;
   const previewLine2 = isLargeGrid ? deferredLine2 : state.line2;
@@ -114,8 +131,8 @@ export default function App() {
   const gridStyle = useMemo(
     () => ({
       display: "grid",
-      gridTemplateRows: `repeat(${state.rows}, ${hasCustomDims ? "max-content" : "minmax(0, 1fr)"})`,
-      gridTemplateColumns: `repeat(${state.cols}, ${hasCustomDims ? "max-content" : "minmax(0, 1fr)"})`,
+      gridTemplateRows: `repeat(${state.rows}, ${hasCustomDims ? "var(--sticker-height-px)" : "minmax(0, 1fr)"})`,
+      gridTemplateColumns: `repeat(${state.cols}, ${hasCustomDims ? "var(--sticker-width-px)" : "minmax(0, 1fr)"})`,
       justifyContent: hasCustomDims ? "start" : "stretch",
       alignContent: hasCustomDims ? "start" : "stretch",
       padding: hasCustomDims ? undefined : `${state.margin}px`,
@@ -151,10 +168,14 @@ export default function App() {
           deletePreset={deletePreset}
           resetToDefaults={resetToDefaults}
           lowSpec={effectiveLiteMotion}
+          calibrationTestMode={calibrationTestMode}
+          setCalibrationTestMode={setCalibrationTestMode}
+          onPrintCalibrationTest={handlePrintCalibrationTest}
         />
 
         <MainCanvas
           state={state}
+          calibrationTestMode={calibrationTestMode}
           isInstallable={isInstallable}
           handleInstallClick={handleInstallClick}
           paperConfig={paperConfig}

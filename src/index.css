@@ -188,11 +188,22 @@ input[type="range"]::-webkit-slider-thumb:hover {
   .sticker-cell.perf {
     border: 1px dashed #CAC4D0 !important;
   }
+  .sticker-cell.calibration-cell {
+    border: 1px dashed #6750A4 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+  .print-calibration-stage {
+    transform: translate3d(var(--cal-x-mm, 0mm), var(--cal-y-mm, 0mm), 0) rotate(var(--cal-skew-deg, 0deg)) !important;
+    transform-origin: top left !important;
+  }
   .custom-dim-cell {
     width: var(--sticker-width-mm) !important;
     height: var(--sticker-height-mm) !important;
   }
   .custom-layout-grid {
+    grid-template-rows: repeat(var(--grid-rows), var(--sticker-height-mm)) !important;
+    grid-template-columns: repeat(var(--grid-cols), var(--sticker-width-mm)) !important;
     padding-top: var(--margin-top-mm) !important;
     padding-left: var(--margin-left-mm) !important;
     column-gap: var(--gap-x-mm) !important;
@@ -202,6 +213,15 @@ input[type="range"]::-webkit-slider-thumb:hover {
     padding: var(--print-margin) !important;
     gap: var(--print-gap) !important;
   }
+}
+
+.print-calibration-stage {
+  transform: translate3d(var(--cal-x-px, 0px), var(--cal-y-px, 0px), 0) rotate(var(--cal-skew-deg, 0deg));
+  transform-origin: top left;
+}
+
+.sticker-cell.calibration-cell {
+  border: 1px dashed #6750A4;
 }
 
 /* Custom Dimension cell scaling fix */

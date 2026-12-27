@@ -37,6 +37,11 @@ export const DEFAULT_STATE = {
   stickerWidthMm: 38.1,
   stickerHeightMm: 21.2,
   useCustomDimensions: false,
+  skipRows: 0,
+  autoFitText: true,
+  printOffsetXMm: 0,
+  printOffsetYMm: 0,
+  printSkewDeg: 0,
   liteMotion: null,
   multiPageEnabled: false,
   activePageIndex: 0,
@@ -64,6 +69,10 @@ const NUMERIC_BOUNDS = {
   marginLeftMm: { min: 0, max: 200, integer: false },
   gapXMm: { min: 0, max: 100, integer: false },
   gapYMm: { min: 0, max: 100, integer: false },
+  skipRows: { min: 0, max: 49, integer: true },
+  printOffsetXMm: { min: -5, max: 5, integer: false },
+  printOffsetYMm: { min: -5, max: 5, integer: false },
+  printSkewDeg: { min: -1.5, max: 1.5, integer: false },
 };
 
 function createUniqueId() {
@@ -108,7 +117,7 @@ function sanitizePatch(prev, patch) {
     }
   }
 
-  for (const boolKey of ["showPerf", "useCustomDimensions", "multiPageEnabled"]) {
+  for (const boolKey of ["showPerf", "useCustomDimensions", "multiPageEnabled", "autoFitText"]) {
     if (boolKey in nextPatch) {
       nextPatch[boolKey] = Boolean(nextPatch[boolKey]);
     }
@@ -121,6 +130,10 @@ function sanitizePatch(prev, patch) {
 
   const nextRows = nextPatch.rows ?? prev.rows;
   const nextCols = nextPatch.cols ?? prev.cols;
+  const rawSkipRows = "skipRows" in nextPatch ? nextPatch.skipRows : prev.skipRows;
+  if ("skipRows" in nextPatch || "rows" in nextPatch) {
+    nextPatch.skipRows = Math.min(Math.max(0, nextRows - 1), Math.max(0, rawSkipRows));
+  }
   const baseSelection = "selection" in nextPatch ? nextPatch.selection : prev.selection;
 
   if (baseSelection !== null && baseSelection !== undefined) {
@@ -194,6 +207,7 @@ export function useStickerState() {
   const [savedPresets, setSavedPresets] = useState(loadInitialPresets);
   const [undoSnapshot, setUndoSnapshot] = useState(null);
   const [activeSection, setActiveSection] = useState("Label Data");
+  const [calibrationTestMode, setCalibrationTestMode] = useState(false);
 
   const latestStateRef = useRef(state);
   latestStateRef.current = state;
@@ -380,5 +394,7 @@ export function useStickerState() {
     canUndoReset: Boolean(undoSnapshot),
     undoReset,
     dismissUndoReset,
+    calibrationTestMode,
+    setCalibrationTestMode,
   };
 }
